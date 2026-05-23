@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Yerel Saatler Atlası [50 Konum Ölçeğinde]</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Küresel Zaman Dilimleri & Geomatik Lokasyon Atlası</title>
+    
+    <!-- Leaflet.js CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Plus+Jakarta+Sans:wght@300;500;700&display=swap');
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #08090c;
+        }
+        .gis-panel {
+            background: rgba(13, 15, 24, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(59, 130, 246, 0.15);
+        }
+        .digital-clock {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* CBS Gece Modu Filtresi */
+        .leaflet-container {
+            background: #0d0e15 !important;
+        }
+        .custom-gis-map .leaflet-tile {
+            filter: invert(100%) hue-rotate(180deg) saturate(60%) brightness(40%) contrast(90%);
+        }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(13, 15, 24, 0.95) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(6, 182, 212, 0.4);
+            backdrop-filter: blur(8px);
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #08090c; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+
+        /* Responsive ayarlar */
+        #live-time-panel, #wiki-panel {
+        
+            position: relative; /* Konumlandırma için */
+        }
+    </style>
+</head>
+<body class="text-slate-200 h-screen flex flex-col justify-between overflow-hidden">
+
+    <!-- ÜST BAR / HEADER -->
+    <header class="w-full px-6 py-3 flex justify-between items-center border-b border-slate-900 gis-panel z-50">
+        <div class="flex items-center space-x-3">
+            <div class="h-3 w-3 bg-cyan-500 rounded-full animate-pulse shadow-[0_0_10px_#06b6d4]"></div>
+            <h1 class="text-md font-bold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 digital-clock">
+                Yerel Saatler Atlası (50 Konum)
+            </h1>
+        </div>
+        <div class="text-xs text-slate-400 flex items-center space-x-4 font-mono">
+            <div>YEREL SİSTEM: <span id="system-time" class="text-cyan-400 digital-clock">00:00:00</span></div>
+        </div>
+    </header>
+<main class="flex-1 w-full flex flex-col md:flex-row items-stretch overflow-hidden">
+    
+    <section id="sidebar" class="w-full h-1/2 md:h-full md:w-1/2 border-b md:border-b-0 md:border-r border-slate-900/60 p-4 flex flex-col justify-between gap-4 overflow-y-auto z-40 bg-[#0b0c11]">
+        <div>
+            <h2 class="text-sm font-bold tracking-widest text-slate-400 uppercase mb-3 flex items-center gap-2">
+                <span>🌐</span> KÜRESEL MERKEZLER
+            </h2>
+            
+            <div class="flex gap-2 overflow-x-auto pb-2 mb-3 whitespace-nowrap" style="scrollbar-width: none;">
+                <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 cursor-pointer transition-all tag-btn active-tag" onclick="filterCategory('all', this)">Tüm Merkezler</button>
+                <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 cursor-pointer transition-all tag-btn" onclick="filterCategory('teknoloji', this)">Teknoloji & Uzay</button>
+                <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 cursor-pointer transition-all tag-btn" onclick="filterCategory('finans', this)">Finans & Kripto</button>
+                <button class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 cursor-pointer transition-all tag-btn" onclick="filterCategory('lojistik', this)">Lozistik & Geçitler</button>
+            </div>
+
+            <select id="sehirSelect" onchange="sehirSecildi(this.value)" class="w-full p-3 rounded-lg bg-slate-900/80 border border-slate-800 text-sm text-slate-200 outline-none focus:border-cyan-500 transition-all mb-4">
+                <option value="">Bir coğrafi merkez seçin...</option>
+            </select>
+
+            <div id="live-time-panel" class="w-full max-w-full p-4 rounded-xl bg-cyan-950/20 border border-cyan-500/20 mb-4 hidden" style="min-width: unset; width: 100%;">
+                <div class="text-[10px] tracking-widest text-cyan-400 font-bold uppercase mb-1">Seçili Bölge Yerel Zamanı</div>
+                <div class="flex justify-between items-center">
+                    <span id="selected-zone-name" class="text-sm font-bold text-slate-100">Target City</span>
+                    <span id="selected-zone-clock" class="digital-clock text-xl font-bold text-cyan-400">00:00:00</span>
+                </div>
+                <div class="text-[10px] mt-2 pt-2 border-t border-slate-900 text-slate-400 flex flex-col gap-1">
+                    <div class="flex justify-between"><span>IANA Dilimi:</span> <b id="selected-zone-string" class="font-mono text-slate-300">--</b></div>
+                    <div class="flex justify-between"><span>CBS Koordinatı:</span> <b id="selected-zone-coords" class="font-mono text-slate-300">--</b></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="wiki-panel" class="w-full flex-1 border-t border-slate-900 pt-3 overflow-y-auto text-xs line-height-relaxed text-slate-400" style="min-width: unset; width: 100%;">
+            <p class="italic text-slate-600">Haritadan bir CBS pini seçin veya yukarıdaki listeden bir şehir arayın. Gerçek zamanlı saat ve coğrafi lokasyon verileri burada listelenecektir.</p>
+        </div>
+    </section>
+
+    <section class="w-full h-1/2 md:h-full md:w-1/2 flex flex-col relative">
+        <div id="map" class="w-full h-full custom-gis-map"></div>
+    </section>
+</main>
+
+    <!-- Leaflet.js JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // MASTER VERİTABANI - TAM 51 COĞRAFİ NOKTA
+        const merkezler = [
+          { id: 1, name: "Silikon Vadisi", wikiQuery: "Silicon_Valley", region: "Kuzey Amerika", lat: 37.3875, lng: -122.0575, color: "#06b6d4", category: "teknoloji", zone: "America/Los_Angeles" },
+            { id: 2, name: "New York (Wall Street)", wikiQuery: "Wall_Street", region: "Kuzey Amerika", lat: 40.7074, lng: -74.0113, color: "#f59e0b", category: "finans", zone: "America/New_York" },
+            { id: 3, name: "Londra City", wikiQuery: "Londra", region: "Avrupa", lat: 51.5123, lng: -0.0903, color: "#3b82f6", category: "finans", zone: "Europe/London" },
+            { id: 4, name: "Frankfurt (AM)", wikiQuery: "Frankfurt_am_Main", region: "Avrupa", lat: 50.1109, lng: 8.6821, color: "#f59e0b", category: "finans", zone: "Europe/Berlin" },
+            { id: 5, name: "İstanbul (Finans Merkezi)", wikiQuery: "İstanbul_Finans_Merkezi", region: "Türkiye", lat: 41.0267, lng: 29.1131, color: "#10b981", category: "finans", zone: "Europe/Istanbul" },
+            { id: 6, name: "Tokyo", wikiQuery: "Tokyo", region: "Asya-Pasifik", lat: 35.6762, lng: 139.6503, color: "#ec4899", category: "teknoloji", zone: "Asia/Tokyo" },
+            { id: 7, name: "Singapur", wikiQuery: "Singapur", region: "Asya-Pasifik", lat: 1.3521, lng: 103.8198, color: "#6366f1", category: "lojistik", zone: "Asia/Singapore" },
+            { id: 8, name: "Şanghay (Pudong)", wikiQuery: "Pudong", region: "Asya", lat: 31.2211, lng: 121.5440, color: "#8b5cf6", category: "lojistik", zone: "Asia/Shanghai" },
+            { id: 9, name: "Sidney", wikiQuery: "Sidney", region: "Okyanusya", lat: -33.8688, lng: 151.2093, color: "#ef4444", category: "teknoloji", zone: "Australia/Sydney" },
+            { id: 10, name: "Dubai (DIFC)", wikiQuery: "Dubai", region: "Orta Doğu", lat: 25.2048, lng: 55.2708, color: "#06b6d4", category: "finans", zone: "Asia/Dubai" },
+            { id: 11, name: "Bangalore", wikiQuery: "Bengaluru", region: "Güney Asya", lat: 12.9716, lng: 77.5946, color: "#06b6d4", category: "teknoloji", zone: "Asia/Kolkata" },
+            { id: 12, name: "Seul", wikiQuery: "Seul", region: "Doğu Asya", lat: 37.5665, lng: 126.9780, color: "#ec4899", category: "teknoloji", zone: "Asia/Seoul" },
+            { id: 13, name: "Shenzhen", wikiQuery: "Shenzhen", region: "Doğu Asya", lat: 22.5431, lng: 114.0579, color: "#a855f7", category: "teknoloji", zone: "Asia/Shanghai" },
+          
+            { id: 15, name: "Hong Kong", wikiQuery: "Hong_Kong", region: "Asya-Pasifik", lat: 22.3193, lng: 114.1694, color: "#f59e0b", category: "finans", zone: "Asia/Hong_Kong" },
+            { id: 16, name: "Zürih", wikiQuery: "Zürih", region: "Avrupa", lat: 47.3769, lng: 8.5417, color: "#14b8a6", category: "finans", zone: "Europe/Zurich" },
+            { id: 17, name: "Paris", wikiQuery: "Paris", region: "Avrupa", lat: 48.8928, lng: 2.2372, color: "#6366f1", category: "finans", zone: "Europe/Paris" },
+            { id: 18, name: "Cenevre", wikiQuery: "Cenevre", region: "Avrupa", lat: 46.2044, lng: 6.1432, color: "#06b6d4", category: "finans", zone: "Europe/Zurich" },
+            { id: 19, name: "Rotterdam Limanı", wikiQuery: "Rotterdam_Limanı", region: "Avrupa", lat: 51.9244, lng: 4.4777, color: "#10b981", category: "lojistik", zone: "Europe/Amsterdam" },
+            { id: 20, name: "Panama Kanalı", wikiQuery: "Panama_Kanalı", region: "Orta Amerika", lat: 9.1189, lng: -79.6865, color: "#f43f5e", category: "lojistik", zone: "America/Panama" },
+            { id: 21, name: "Houston (NASA)", wikiQuery: "Houston", region: "Kuzey Amerika", lat: 29.7604, lng: -95.3698, color: "#eab308", category: "teknoloji", zone: "America/Chicago" },
+            { id: 22, name: "Cape Town", wikiQuery: "Cape_Town", region: "Afrika", lat: -33.9249, lng: 18.4241, color: "#10b981", category: "lojistik", zone: "Africa/Johannesburg" },
+            { id: 23, name: "San Francisco", wikiQuery: "San_Francisco", region: "Kuzey Amerika", lat: 37.7749, lng: -122.4194, color: "#06b6d4", category: "teknoloji", zone: "America/Los_Angeles" },
+            { id: 24, name: "Toronto", wikiQuery: "Toronto", region: "Kuzey Amerika", lat: 43.6532, lng: -79.3832, color: "#3b82f6", category: "finans", zone: "America/Toronto" },
+            { id: 25, name: "Hsinchu (TSMC Çip)", wikiQuery: "Hsinchu", region: "Tayvan", lat: 24.8036, lng: 120.9686, color: "#ef4444", category: "teknoloji", zone: "Asia/Taipei" },
+            { id: 26, name: "Süveyş Kanalı", wikiQuery: "Süveyş_Kanalı", region: "Mısır", lat: 30.5852, lng: 32.2655, color: "#f43f5e", category: "lojistik", zone: "Africa/Cairo" },
+            { id: 27, name: "Malakka Boğazı", wikiQuery: "Malakka_Boğazı", region: "Güneydoğu Asya", lat: 1.4300, lng: 102.8900, color: "#f43f5e", category: "lojistik", zone: "Asia/Kuala_Lumpur" },
+            { id: 28, name: "Cebelitarık Boğazı", wikiQuery: "Cebelitarık_Boğazı", region: "Akdeniz", lat: 35.9540, lng: -5.4629, color: "#10b981", category: "lojistik", zone: "Europe/Madrid" },
+            { id: 29, name: "Amsterdam", wikiQuery: "Amsterdam", region: "Avrupa", lat: 52.3676, lng: 4.9041, color: "#a855f7", category: "teknoloji", zone: "Europe/Amsterdam" },
+            { id: 30, name: "Dublin (Big Tech)", wikiQuery: "Dublin", region: "Avrupa", lat: 53.3498, lng: -6.2603, color: "#06b6d4", category: "teknoloji", zone: "Europe/Dublin" },
+            { id: 31, name: "Zug (Kripto Vadisi)", wikiQuery: "Zug", region: "İsviçre", lat: 47.1662, lng: 8.5155, color: "#eab308", category: "finans", zone: "Europe/Zurich" },
+            { id: 32, name: "Cape Canaveral", wikiQuery: "Cape_Canaveral", region: "Kuzey Amerika", lat: 28.3922, lng: -80.6077, color: "#3b82f6", category: "teknoloji", zone: "America/New_York" },
+            { id: 33, name: "Toulouse", wikiQuery: "Toulouse", region: "Avrupa", lat: 43.6047, lng: 1.4442, color: "#10b981", category: "lojistik", zone: "Europe/Paris" },
+            { id: 34, name: "Perth", wikiQuery: "Perth, Batı Avustralya", region: "Avustralya", lat: -31.9505, lng: 115.8605, color: "#a855f7", category: "lojistik", zone: "Australia/Perth" },
+            { id: 35, name: "Santiago", wikiQuery: "Santiago, Şili", region: "Güney Amerika", lat: -33.4489, lng: -70.6693, color: "#f59e0b", category: "lojistik", zone: "America/Santiago" },
+            { id: 36, name: "Melbourne", wikiQuery: "Melbourne", region: "Avustralya", lat: -37.8136, lng: 144.9631, color: "#6366f1", category: "finans", zone: "Australia/Melbourne" },
+            { id: 37, name: "Babülmendep Boğazı", wikiQuery: "Babülmendep", region: "Kızıldeniz", lat: 12.5833, lng: 43.3333, color: "#ef4444", category: "lojistik", zone: "Asia/Riyadh" },
+            { id: 38, name: "Mumbai", wikiQuery: "Mumbai", region: "Güney Asya", lat: 19.0760, lng: 72.8777, color: "#f59e0b", category: "finans", zone: "Asia/Kolkata" },
+            { id: 39, name: "Sao Paulo", wikiQuery: "Sao Paulo", region: "Güney Amerika", lat: -23.5505, lng: -46.6333, color: "#3b82f6", category: "finans", zone: "America/Sao_Paulo" },
+            { id: 40, name: "Reykjavik", wikiQuery: "Reykjavik", region: "İzlanda", lat: 64.1466, lng: -21.9426, color: "#06b6d4", category: "teknoloji", zone: "Atlantic/Reykjavik" },
+            { id: 41, name: "Hürmüz Boğazı", wikiQuery: "Hürmüz Boğazı", region: "Basra Körfezi", lat: 26.5667, lng: 56.2500, color: "#ef4444", category: "lojistik", zone: "Asia/Dubai" },
+            { id: 42, name: "Münih", wikiQuery: "Münih", region: "Avrupa", lat: 48.1351, lng: 11.5820, color: "#06b6d4", category: "teknoloji", zone: "Europe/Berlin" },
+            { id: 43, name: "Seattle", wikiQuery: "Seattle", region: "Kuzey Amerika", lat: 47.6062, lng: -122.3321, color: "#a855f7", category: "teknoloji", zone: "America/Los_Angeles" },
+            { id: 44, name: "Maryland (Teknoloji Merkezi)", wikiQuery: "Maryland", region: "Kuzey Amerika", lat: 39.1121, lng: -76.7412, color: "#ef4444", category: "teknoloji", zone: "America/New_York" },
+            { id: 45, name: "Pekin", wikiQuery: "Pekin", region: "Doğu Asya", lat: 39.9042, lng: 116.4074, color: "#6366f1", category: "finans", zone: "Asia/Shanghai" },
+            { id: 46, name: "Osaka", wikiQuery: "Osaka", region: "Japonya", lat: 34.6937, lng: 135.5023, color: "#14b8a6", category: "teknoloji", zone: "Asia/Tokyo" },
+            { id: 47, name: "Canberra", wikiQuery: "Canberra", region: "Avustralya", lat: -35.2809, lng: 149.1300, color: "#3b82f6", category: "teknoloji", zone: "Australia/Canberra" },
+            { id: 48, name: "Çanakkale Boğazı", wikiQuery: "Çanakkale Boğazı", region: "Türkiye", lat: 40.2010, lng: 26.4661, color: "#10b981", category: "lojistik", zone: "Europe/Istanbul" },
+            { id: 49, name: "Bering Boğazı", wikiQuery: "Bering_Boğazı", region: "Arktik", lat: 65.9333, lng: -168.8333, color: "#f43f5e", category: "lojistik", zone: "America/Anadyr" },
+            { id: 50, name: "Nuuk", wikiQuery: "Nuuk", region: "Grönland", lat: 64.1743, lng: -51.7373, color: "#eab308", category: "lojistik", zone: "America/Nuuk" },
+            { id: 51, name: "Kiel Kanalı", wikiQuery: "Kiel_Kanalı", region: "Avrupa", lat: 54.3262, lng: 10.1305, color: "#10b981", category: "lojistik", zone: "Europe/Berlin" },
+          
+           ];
+
+        let harita;
+        let markerlar = [];
+        let aktifSeciliMerkez = null;
+        const systemTimeEl = document.getElementById('system-time');
+
+        // === HARİTA VE CBS KURULUMU ===
+        function haritayiKur() {
+            harita = L.map('map', { zoomControl: false }).setView([30.0, 12.0], 2);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap Küresel CBS'
+            }).addTo(harita);
+
+            L.control.zoom({ position: 'topright' }).addTo(harita);
+
+            pinleriOlustur();
+            selectListesiniDoldur('all');
+
+            setInterval(zamanMotoru, 1000);
+            zamanMotoru();
+        }
+
+        // === CBS NEON PINLERİNİN OLUŞTURULMASI ===
+        function pinleriOlustur() {
+            markerlar.forEach(m => harita.removeLayer(m));
+            markerlar = [];
+
+            merkezler.forEach(merkez => {
+                const neonIcon = L.divIcon({
+                    className: 'custom-neon-pin',
+                    html: `
+                        <div class="relative w-4 h-4">
+                            <div class="absolute inset-0 rounded-full animate-ping opacity-60" style="background-color: ${merkez.color};"></div>
+                            <div class="absolute w-3 h-3 m-0.5 rounded-full border border-white shadow-md transition-transform duration-300 hover:scale-150" style="background-color: ${merkez.color};"></div>
+                        </div>
+                    `,
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
+                });
+
+                const marker = L.marker([merkez.lat, merkez.lng], { icon: neonIcon }).addTo(harita);
+                marker.bindPopup(`<b class="text-cyan-400 text-sm">${merkez.name}</b><br><span class="text-xs text-slate-300">Bölge: ${merkez.region}</span>`);
+                
+                marker.merkezData = merkez;
+                
+                marker.on('click', () => {
+                    document.getElementById('sehirSelect').value = merkez.id;
+                    merkezOdakla(merkez);
+                });
+
+                markerlar.push(marker);
+            });
+        }
+
+        // === COĞRAFİ ZAMAN HESAPLAMA MOTORU ===
+        function getTimeZoneInfo(timeZone) {
+            try {
+                const now = new Date();
+                const formatter = new Intl.DateTimeFormat('en-US', {
+                    timeZone: timeZone,
+                    hour: '2-digit', minute: '2-digit', second: '2-digit',
+                    hour12: false
+                });
+                
+                const parts = formatter.formatToParts(now);
+                const hour = parts.find(p => p.type === 'hour').value;
+                const min = parts.find(p => p.type === 'minute').value;
+                const sec = parts.find(p => p.type === 'second').value;
+                
+                return {
+                    clockStr: `${hour.padStart(2, '0')}:${min}:${sec}`
+                };
+            } catch (e) {
+                return { clockStr: "00:00:00" };
+            }
+        }
+
+        function zamanMotoru() {
+            const globalNow = new Date();
+            systemTimeEl.textContent = globalNow.toLocaleTimeString('tr-TR');
+
+            if (aktifSeciliMerkez) {
+                const tzData = getTimeZoneInfo(aktifSeciliMerkez.zone);
+                document.getElementById('selected-zone-clock').textContent = tzData.clockStr;
+            }
+        }
+
+        // === SEÇİM VE CBS KONTROLLERİ ===
+        function merkezOdakla(merkez) {
+            aktifSeciliMerkez = merkez;
+            
+            document.getElementById('live-time-panel').classList.remove('hidden');
+            document.getElementById('selected-zone-name').textContent = merkez.name;
+            document.getElementById('selected-zone-string').textContent = merkez.zone;
+            document.getElementById('selected-zone-coords').textContent = `${merkez.lat.toFixed(4)}, ${merkez.lng.toFixed(4)}`;
+
+            wikiVerisiGetir(merkez.wikiQuery, merkez.name, merkez.region);
+        }
+
+        function sehirSecildi(id) {
+            if (!id) return;
+            const secilen = merkezler.find(m => m.id == id);
+            if (secilen) {
+                harita.setView([secilen.lat, secilen.lng], 5);
+                const marker = markerlar.find(m => m.merkezData.id == id);
+                if (marker) marker.openPopup();
+                merkezOdakla(secilen);
+            }
+        }
+
+        function selectListesiniDoldur(kategori) {
+            const selectEl = document.getElementById('sehirSelect');
+            selectEl.innerHTML = '<option value="">Bir coğrafi merkez seçin...</option>';
+            
+            const siraliMerkezler = [...merkezler].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+
+            siraliMerkezler.forEach(m => {
+                if (kategori === 'all' || m.category === kategori) {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.textContent = `${m.name} (${m.region})`;
+                    selectEl.appendChild(opt);
+                }
+            });
+        }
+
+        function filterCategory(cat, element) {
+            document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('bg-cyan-500/20', 'text-cyan-300', 'border-cyan-500/30', 'active-tag'));
+            element.classList.add('bg-cyan-500/20', 'text-cyan-300', 'border-cyan-500/30', 'active-tag');
+
+            selectListesiniDoldur(cat);
+
+            markerlar.forEach(m => {
+                if (cat === 'all' || m.merkezData.category === cat) {
+                    harita.addLayer(m);
+                } else {
+                    harita.removeLayer(m);
+                }
+            });
+            harita.setView([30.0, 12.0], 2);
+        }
+
+        function wikiVerisiGetir(query, name, region) {
+            const panel = document.getElementById('wiki-panel');
+            panel.innerHTML = `<p class="italic text-cyan-400 animate-pulse">CBS Katman Verisi Çekiliyor...</p>`;
+            
+            const url = `https://tr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
+            fetch(url)
+                .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+                .then(data => {
+                    panel.innerHTML = `
+                        <h3 class="text-sm font-bold text-slate-100 mb-1">${name}</h3>
+                        <span class="text-xs text-cyan-400 block mb-2">Makro Bölge: ${region}</span>
+                        <p class="text-slate-400 leading-relaxed">${data.extract || 'Detaylı özet bulunamadı.'}</p>
+                        ${data.thumbnail ? `<img src="${data.thumbnail.source}" class="w-full rounded-lg mt-3 border border-slate-800 shadow-md"/>` : ''}
+                        <a href="${data.content_urls.desktop.page}" target="_blank" class="inline-block mt-3 text-cyan-400 font-bold hover:underline">Lokasyon Detayları (Wikipedia) →</a>
+                    `;
+                })
+                .catch(() => {
+                    panel.innerHTML = `
+                        <h3 class="text-sm font-bold text-slate-100 mb-1">${name}</h3>
+                        <span class="text-xs text-slate-500 block mb-2">Bölge: ${region}</span>
+                        <p class="text-slate-400">Merkezin koordinat senkronizasyonu aktif ancak coğrafi veri özeti şu anda alınamadı.</p>
+                    `;
+                });
+        }
+
+        window.onload = haritayiKur;
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
